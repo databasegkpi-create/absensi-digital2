@@ -1802,6 +1802,159 @@ function kirimPengingatLive(nama, noHp) {
         }
     });
 }
+        // --- LAPORAN & PERFORMA TAHUNAN ---
+let globalTahunan = [];
+let chartTrenInst = null;
+
+function initDropdownTahun() {
+    const sel = document.getElementById('filterTahun');
+    if (!sel || sel.options.length > 0) return;
+    const thnNow = new Date().getFullYear();
+    for (let y = thnNow; y >= thnNow - 3; y--) {
+        sel.innerHTML += `<option value="${y}">${y}</option>`;
+    }
+}
+initDropdownTahun();
+
+function muatDataTahunan() {
+    initDropdownTahun();
+    const tahun = document.getElementById('filterTahun').value;
+    document.getElementById('loader').style.display = 'flex';
+
+    fetchAPI("getRekapTahunanAdmin", { tahun: tahun })
+    .then(res => {
+        document.getElementById('loader').style.display = 'none';
+        if (!res.sukses) return Swal.fire('Gagal', res.pesan, 'error');
+
+        globalTahunan = res.data || [];
+        document.getElementById('thnRataPerforma').innerText = res.rataRataPerforma + '%';
+        document.getElementById('thnTerbaik').innerText = res.pegawaiTerbaik;
+        document.getElementById('thnBulanAktif').innerText = res.bulanTercatat + ' / 12';
+
+        renderChartTrenTahunan(res.trenBulanan || []);
+        renderTableTahunan(globalTahunan);
+    })
+    .catch(() => {
+        document.getElementById('loader').style.display = 'none';
+        Swal.fire('Error', 'Gagal memuat laporan tahunan.', 'error');
+    });
+}
+
+function renderChartTrenTahunan(tren) {
+    if (chartTrenInst) chartTrenInst.destroy();
+    chartTrenInst = new Chart(document.getElementById('chartTrenTahunan'), {
+        type: 'line',
+        data: {
+            labels: tren.map(t => t.bulan),
+            datasets: [{
+                label: 'Rata-Rata Kedisiplinan (%)',
+                data: tren.map(t => t.rasio),
+                borderColor: '#0c1e35',
+                backgroundColor: 'rgba(201, 168, 76, 0.18)',
+                borderWidth: 2.5,
+                pointBackgroundColor: '#c9a84c',
+                pointRadius: 4,
+                fill: true,
+                tension: 0.35
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: { y: { beginAtZero: true, max: 100 } },
+            plugins: { legend: { display: false } }
+        }
+    });
+}
+
+function renderTableTahunan(list) {
+    const tbody = document.getElementById('tableBodyTahunan');
+    if (!list.length) return tbody.innerHTML = `<tr><td colspan="9" style="text-align:center;padding:36px;">Belum ada data tahunan.</td></tr>`;
+
+    tbody.innerHTML = list.map((p, idx) => {
+        const namaEsc = p.nama.replace(/'/g, "\\'");
+        let badgeCls = 'badge-danger';
+        if (p.skorPerforma >= 75) badgeCls = 'badge-success';
+        else if (p.skorPerforma >= 60) badgeCls = 'badge-warning';
+
+        return `
+            <tr>
+                <td>
+                    <span style="display:inline-block; width:22px; font-weight:800; color:var(--text-3);">#${idx + 1}</span>
+                    <span class="emp-link" onclick="bukaProfilPegawai('${namaEsc}')">${p.nama}</span>
+                    <div style="font-size:11px; color:var(--text-3); margin-left:26px;">${p.jabatan}</div>
+                </td>
+                <td style="text-align:center; font-weight:700; color:var(--success);">${p.totalHadir}</td>
+                <td style="text-align:center; font-weight:600;">${p.tepatWaktu}</td>
+                <td style="text-align:center; font-weight:600; color:var(--warning);">${p.terlambat}</td>
+                <td style="text-align:center; font-weight:700; color:var(--danger);">${p.totalAlpha}</td>
+                <td style="text-align:center; font-weight:600; color:#8e44ad;">${p.alpaIbadah}</td>
+                <td style="text-align:center; font-weight:600;">${p.totalCutiIzin}</td>
+                <td style="text-align:center; font-weight:800; color:var(--primary);">${p.skorPerforma}%</td>
+                <td style="text-align:center;"><span class="badge ${badgeCls}">${p.predikat}</span></td>
+            </tr>`;
+    }).join('');
+}
+
+function filterTahunan() {
+    const kw = document.getElementById('searchTahunan').value.toLowerCase();
+    renderTableTahunan(globalTahunan.filter(p => p.nama.toLowerCase().includes(kw) || p.jabatan.toLowerCase().includes(kw)));
+}
+
+function exportExcelTahunan() {
+    if (!globalTahunan.length) return Swal.fire('Info', 'Belum ada data tahunan.', 'info');
+    const tahun = document.getElementById('filterTahun').value;
+    const rows = globalTahunan.map((p, i) => ({
+        'Peringkat': i + 1,
+        'Nama Pegawai': p.nama,
+        'Jabatan': p.jabatan,
+        'Total Hadir': p.totalHadir,
+        'Tepat Waktu': p.tepatWaktu,
+        'Terlambat': p.terlambat,
+        'Alpha': p.totalAlpha,
+        'Bolos Ibadah': p.alpaIbadah,
+        'Cuti/Izin': p.totalCutiIzin,
+        'Skor Performa (%)': p.skorPerforma + '%',
+        'Predikat': p.predikat
+    }));
+    const ws = XLSX.utils.json_to_sheet(rows);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, `Performa ${tahun}`);
+    XLSX.writeFile(wb, `Laporan_Performa_Tahunan_GKPI_${tahun}.xlsx`);
+}
+
+function generatePDFTahunan() {
+    if (!globalTahunan.length) return Swal.fire('Info', 'Belum ada data tahunan.', 'info');
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+    const tahun = document.getElementById('filterTahun').value;
+
+    doc.setFillColor(12, 30, 53);
+    doc.rect(0, 0, 210, 12, 'F');
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(14);
+    doc.setTextColor(12, 30, 53);
+    doc.text(`LAPORAN PERFORMA TAHUNAN PEGAWAI - ${tahun}`, 14, 22);
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(9);
+    doc.setTextColor(100, 100, 100);
+    doc.text(`Sinode GKPI | Rata-Rata Performa: ${document.getElementById('thnRataPerforma').innerText} | Pegawai Terbaik: ${document.getElementById('thnTerbaik').innerText}`, 14, 28);
+
+    doc.autoTable({
+        startY: 34,
+        head: [["#", "Nama Pegawai", "Hadir", "Tepat", "Telat", "Alpha", "Bolos", "Cuti", "Skor", "Predikat"]],
+        body: globalTahunan.map((p, i) => [
+            i + 1, p.nama, p.totalHadir, p.tepatWaktu, p.terlambat,
+            p.totalAlpha, p.alpaIbadah, p.totalCutiIzin, p.skorPerforma + '%', p.predikat
+        ]),
+        theme: 'grid',
+        headStyles: { fillColor: [12, 30, 53], fontSize: 7.5, halign: 'center' },
+        bodyStyles: { fontSize: 7.5, cellPadding: 2 },
+        columnStyles: { 0: { halign: 'center', cellWidth: 8 }, 1: { fontStyle: 'bold', cellWidth: 42 }, 8: { halign: 'center', fontStyle: 'bold' }, 9: { halign: 'center' } }
+    });
+
+    doc.save(`Laporan_Performa_Tahunan_GKPI_${tahun}.pdf`);
+}
     </script>
 </body>
 </html>

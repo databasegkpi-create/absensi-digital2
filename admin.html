@@ -63,7 +63,7 @@
         }
         @keyframes spin { to { transform: rotate(360deg); } }
 
-        #view-overview, #view-live, #view-approval, #view-pegawai, #view-profil {
+     #view-overview, #view-live, #view-approval, #view-pegawai, #view-profil, #view-tahunan {
             animation: fadeUpSoft 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
         }
 
@@ -876,7 +876,7 @@ function switchTab(tab) {
     if (tab !== 'profil') previousTab = tab;
     activeTab = tab;
 
-    ['overview', 'live', 'approval', 'pegawai'].forEach(t => {
+   ['overview', 'live', 'approval', 'pegawai', 'tahunan'].forEach(t => {
         const nav = document.getElementById('nav-' + t);
         if (nav) nav.classList.remove('active');
         const view = document.getElementById('view-' + t);
@@ -892,13 +892,14 @@ function switchTab(tab) {
     document.getElementById('btnCetakPDF').style.display = isOverview ? 'inline-flex' : 'none';
     document.getElementById('btnExportExcel').style.display = isOverview ? 'inline-flex' : 'none';
 
-    const judulMap = {
-        overview: ['Monitor Kehadiran', 'Rekap Staff Bulan Ini'],
-        live:     ['Real-Time Attendance', 'Monitoring Live Hari Ini'],
-        approval: ['Approval Pengajuan', 'Manajemen Cuti & Izin'],
-        pegawai:  ['Database HR', 'Direktori Pegawai'],
-        profil:   ['Detail Personalia', 'Profil Pegawai']
-    };
+  const judulMap = {
+    overview: ['Monitor Kehadiran', 'Rekap Staff Bulan Ini'],
+    live:     ['Real-Time Attendance', 'Monitoring Live Hari Ini'],
+    approval: ['Approval Pengajuan', 'Manajemen Cuti & Izin'],
+    pegawai:  ['Database HR', 'Direktori Pegawai'],
+    profil:   ['Detail Personalia', 'Profil Pegawai'],
+    tahunan:  ['Annual HR Report', 'Laporan & Performa Tahunan']
+};
     if (judulMap[tab]) {
         document.getElementById('pageEyebrowText').innerText = judulMap[tab][0];
         document.getElementById('pageTitleText').innerText = judulMap[tab][1];
@@ -967,11 +968,12 @@ function ubahSesiIbadah(action) {
     });
 }
 
-    function triggerDataLoad() {
+function triggerDataLoad() {
     if (activeTab === 'overview') muatData();
     else if (activeTab === 'live') muatDataLive();
     else if (activeTab === 'approval') muatDataApproval();
     else if (activeTab === 'pegawai') muatDataPegawai();
+    else if (activeTab === 'tahunan') muatDataTahunan();
     else if (activeTab === 'profil' && currentProfilNama) bukaProfilPegawai(currentProfilNama);
 }
 

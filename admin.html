@@ -325,6 +325,9 @@
                 <div class="nav-item" id="nav-pegawai" onclick="switchTab('pegawai')">
                     <i class="fas fa-address-book fa-fw"></i> Direktori Pegawai
                 </div>
+                <div class="nav-item" id="nav-tahunan" onclick="switchTab('tahunan')">
+                <i class="fas fa-award fa-fw"></i> Laporan Tahunan
+                </div>
                 <!-- Navigasi ini diarahkan ke index.html yang satu server/folder di GitHub -->
                 <div class="nav-item" onclick="bukaLayarAbsen()">
                     <i class="fas fa-mobile-alt fa-fw"></i> Layar Absen HP
@@ -667,6 +670,72 @@
                     <tbody id="profRiwayatCuti"></tbody>
                 </table>
             </div>
+        </div>
+    </div>
+</div>
+
+            <!-- TAB LAPORAN & PERFORMA TAHUNAN -->
+<div id="view-tahunan" style="display:none;">
+    <div class="card-container" style="margin-bottom:20px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+        <div style="display:flex; align-items:center; gap:12px;">
+            <label style="font-size:12px; font-weight:700; color:var(--text-2);">PILIH TAHUN:</label>
+            <select id="filterTahun" class="input-month" style="width:120px;" onchange="muatDataTahunan()"></select>
+        </div>
+        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+            <button class="btn-action btn-pdf" onclick="generatePDFTahunan()"><i class="fas fa-file-pdf"></i> PDF Tahunan</button>
+            <button class="btn-action btn-excel" onclick="exportExcelTahunan()"><i class="fas fa-file-excel"></i> Excel Tahunan</button>
+        </div>
+    </div>
+
+    <div class="kpi-grid" style="margin-bottom:20px;">
+        <div class="kpi-card green">
+            <div class="kpi-icon"><i class="fas fa-chart-line"></i></div>
+            <div class="kpi-data"><h4>Rata-Rata Performa</h4><h2 id="thnRataPerforma">0%</h2></div>
+        </div>
+        <div class="kpi-card" style="border-left:4px solid var(--gold);">
+            <div class="kpi-icon" style="background:var(--gold-dim); color:var(--gold);"><i class="fas fa-trophy"></i></div>
+            <div class="kpi-data"><h4>Pegawai Terbaik Tahun Ini</h4><h2 id="thnTerbaik" style="font-size:18px; line-height:1.2;">-</h2></div>
+        </div>
+        <div class="kpi-card blue">
+            <div class="kpi-icon"><i class="fas fa-calendar-check"></i></div>
+            <div class="kpi-data"><h4>Bulan Data Tercatat</h4><h2 id="thnBulanAktif">0 / 12</h2></div>
+        </div>
+    </div>
+
+    <div class="card-container" style="margin-bottom:20px;">
+        <div class="card-header" style="margin-bottom:12px;">
+            <div class="card-title"><span class="card-title-icon blue"><i class="fas fa-chart-area"></i></span> Tren Kedisiplinan Bulanan (Jan – Des)</div>
+        </div>
+        <div class="chart-box" style="height:260px;"><canvas id="chartTrenTahunan"></canvas></div>
+    </div>
+
+    <div class="card-container">
+        <div class="table-controls">
+            <div class="card-title"><span class="card-title-icon gold"><i class="fas fa-award"></i></span> Rapor Performa Tahunan Pegawai</div>
+            <div class="search-box">
+                <i class="fas fa-search"></i>
+                <input type="text" id="searchTahunan" placeholder="Cari nama pegawai..." onkeyup="filterTahunan()">
+            </div>
+        </div>
+        <div class="table-responsive">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Peringkat & Nama</th>
+                        <th style="text-align:center;">Hadir</th>
+                        <th style="text-align:center;">Tepat Wkt</th>
+                        <th style="text-align:center;">Terlambat</th>
+                        <th style="text-align:center;">Alpha</th>
+                        <th style="text-align:center;">Bolos Ibdh</th>
+                        <th style="text-align:center;">Cuti/Izin</th>
+                        <th style="text-align:center;">Skor</th>
+                        <th style="text-align:center;">Predikat</th>
+                    </tr>
+                </thead>
+                <tbody id="tableBodyTahunan">
+                    <tr><td colspan="9" style="text-align:center;padding:40px;">Memuat laporan tahunan...</td></tr>
+                </tbody>
+            </table>
         </div>
     </div>
 </div>

@@ -702,12 +702,21 @@
         </div>
     </div>
 
-    <div class="card-container" style="margin-bottom:20px;">
-        <div class="card-header" style="margin-bottom:12px;">
-            <div class="card-title"><span class="card-title-icon blue"><i class="fas fa-chart-area"></i></span> Tren Kedisiplinan Bulanan (Jan – Des)</div>
+ <!-- GRAFIK TAHUNAN LENGKAP (TREN 12 BULAN + DISTRIBUSI PREDIKAT) -->
+    <div class="chart-grid">
+        <div class="card-container">
+            <div class="card-header" style="margin-bottom:12px;">
+                <div class="card-title"><span class="card-title-icon blue"><i class="fas fa-chart-area"></i></span> Tren Kedisiplinan (Jan – Des)</div>
+            </div>
+            <div class="chart-box" style="height:250px;"><canvas id="chartTrenTahunan"></canvas></div>
         </div>
-        <div class="chart-box" style="height:260px;"><canvas id="chartTrenTahunan"></canvas></div>
-    </div>
+        <div class="card-container">
+            <div class="card-header" style="margin-bottom:12px;">
+                <div class="card-title"><span class="card-title-icon gold"><i class="fas fa-medal"></i></span> Distribusi Predikat Pegawai</div>
+            </div>
+            <div class="chart-box" style="height:250px;"><canvas id="chartPredikatTahunan"></canvas></div>
+        </div>
+    </div>>
 
     <div class="card-container">
         <div class="table-controls">
@@ -1805,6 +1814,7 @@ function kirimPengingatLive(nama, noHp) {
         // --- LAPORAN & PERFORMA TAHUNAN ---
 let globalTahunan = [];
 let chartTrenInst = null;
+let chartPredikatInst = null;
 
 function initDropdownTahun() {
     const sel = document.getElementById('filterTahun');
@@ -1832,6 +1842,7 @@ function muatDataTahunan() {
         document.getElementById('thnBulanAktif').innerText = res.bulanTercatat + ' / 12';
 
         renderChartTrenTahunan(res.trenBulanan || []);
+        renderChartPredikatTahunan(globalTahunan);
         renderTableTahunan(globalTahunan);
     })
     .catch(() => {
@@ -1923,35 +1934,180 @@ function exportExcelTahunan() {
     XLSX.writeFile(wb, `Laporan_Performa_Tahunan_GKPI_${tahun}.xlsx`);
 }
 
+function renderChartPredikatTahunan(list) {
+    let countA = 0, countB = 0, countC = 0, countD = 0;
+    list.forEach(p => {
+        if (p.skorPerforma >= 90) countA++;
+        else if (p.skorPerforma >= 75) countB++;
+        else if (p.skorPerforma >= 60) countC++;
+        else countD++;
+    });
+
+    if (chartPredikatInst) chartPredikatInst.destroy();
+    chartPredikatInst = new Chart(document.getElementById('chartPredikatTahunan'), {
+        type: 'doughnut',
+        data: {
+            labels: [`Predikat A (${countA})`, `Predikat B (${countB})`, `Predikat C (${countC})`, `Predikat D (${countD})`],
+            datasets: [{
+                data: [countA, countB, countC, countD],
+                backgroundColor: ['#0d9f6e', '#1d6ed8', '#d08a00', '#d63c5e'],
+                borderWidth: 0
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '62%',
+            plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } } }
+        }
+    });
+}
+
 function generatePDFTahunan() {
     if (!globalTahunan.length) return Swal.fire('Info', 'Belum ada data tahunan.', 'info');
     const { jsPDF } = window.jspdf;
     const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
     const tahun = document.getElementById('filterTahun').value;
+    const rataPerforma = document.getElementById('thnRataPerforma').innerText;
+    const terbaik = document.getElementById('thnTerbaik').innerText;
+    const bulanAktif = document.getElementById('thnBulanAktif').innerText;
+    const tglCetak = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
 
-    doc.setFillColor(12, 30, 53);
-    doc.rect(0, 0, 210, 12, 'F');
+    const cPrimary = [12, 30, 53];
+    const cGold    = [201, 168, 76];
+    const cText    = [40, 45, 55];
+
+    // 1. HEADER EKSEKUTIF
+    doc.setFillColor(...cPrimary);
+    doc.rect(0, 0, 210, 10, 'F');
+    doc.setFillColor(...cGold);
+    doc.rect(0, 10, 210, 1.5, 'F');
+
     doc.setFont("helvetica", "bold");
-    doc.setFontSize(14);
-    doc.setTextColor(12, 30, 53);
-    doc.text(`LAPORAN PERFORMA TAHUNAN PEGAWAI - ${tahun}`, 14, 22);
+    doc.setFontSize(15);
+    doc.setTextColor(...cPrimary);
+    doc.text("LAPORAN EVALUASI & PERFORMA TAHUNAN PEGAWAI", 14, 21);
+
     doc.setFont("helvetica", "normal");
     doc.setFontSize(9);
-    doc.setTextColor(100, 100, 100);
-    doc.text(`Sinode GKPI | Rata-Rata Performa: ${document.getElementById('thnRataPerforma').innerText} | Pegawai Terbaik: ${document.getElementById('thnTerbaik').innerText}`, 14, 28);
+    doc.setTextColor(100, 110, 125);
+    doc.text(`Kantor Sinode GKPI  |  Tahun Evaluasi: ${tahun}`, 14, 27);
+    doc.text(`Dicetak: ${tglCetak}`, 196, 27, { align: 'right' });
+
+    doc.setDrawColor(225, 230, 238);
+    doc.setLineWidth(0.4);
+    doc.line(14, 30, 196, 30);
+
+    // 2. RINGKASAN KPI (3 KOTAK)
+    let y = 35;
+    const kpis = [
+        { label: "RATA-RATA PERFORMA", val: rataPerforma, color: [13, 159, 110] },
+        { label: "PEGAWAI TERBAIK", val: terbaik.length > 22 ? terbaik.slice(0, 22) + '...' : terbaik, color: cPrimary },
+        { label: "DATA TERCAKUP", val: `${bulanAktif} Bulan`, color: [29, 110, 216] }
+    ];
+    kpis.forEach((k, idx) => {
+        let x = 14 + (idx * 62);
+        doc.setFillColor(248, 250, 252);
+        doc.setDrawColor(226, 232, 240);
+        doc.roundedRect(x, y, 58, 18, 2, 2, 'FD');
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(7);
+        doc.setTextColor(120, 130, 145);
+        doc.text(k.label, x + 4, y + 6);
+        doc.setFontSize(idx === 1 ? 10 : 13);
+        doc.setTextColor(...k.color);
+        doc.text(String(k.val), x + 4, y + 14);
+    });
+
+    y += 24;
+
+    // 3. SEMATKAN GRAFIK LANGSUNG KE PDF
+    try {
+        const imgTren = document.getElementById('chartTrenTahunan').toDataURL('image/png', 1.0);
+        const imgPred = document.getElementById('chartPredikatTahunan').toDataURL('image/png', 1.0);
+
+        doc.setDrawColor(230, 235, 242);
+        doc.roundedRect(14, y, 110, 54, 2, 2, 'S');
+        doc.roundedRect(128, y, 68, 54, 2, 2, 'S');
+
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(8);
+        doc.setTextColor(...cPrimary);
+        doc.text("Tren Kedisiplinan Bulanan (%)", 18, y + 6);
+        doc.text("Distribusi Predikat (A-D)", 132, y + 6);
+
+        doc.addImage(imgTren, 'PNG', 16, y + 9, 106, 42);
+        doc.addImage(imgPred, 'PNG', 131, y + 9, 62, 42);
+        y += 60;
+    } catch (e) {
+        y += 4;
+    }
+
+    // 4. TABEL RAPOR LENGKAP DENGAN WARNA DINAMIS
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(10);
+    doc.setTextColor(...cPrimary);
+    doc.text(`Rapor Performa Lengkap Pegawai Tahun ${tahun}`, 14, y);
+    y += 4;
 
     doc.autoTable({
-        startY: 34,
-        head: [["#", "Nama Pegawai", "Hadir", "Tepat", "Telat", "Alpha", "Bolos", "Cuti", "Skor", "Predikat"]],
+        startY: y,
+        head: [["#", "Nama Pegawai & Jabatan", "Hadir", "Tepat", "Telat", "Alpha", "Bolos", "Cuti", "Skor", "Predikat"]],
         body: globalTahunan.map((p, i) => [
-            i + 1, p.nama, p.totalHadir, p.tepatWaktu, p.terlambat,
-            p.totalAlpha, p.alpaIbadah, p.totalCutiIzin, p.skorPerforma + '%', p.predikat
+            i + 1,
+            `${p.nama}\n${p.jabatan}`,
+            p.totalHadir, p.tepatWaktu, p.terlambat,
+            p.totalAlpha, p.alpaIbadah, p.totalCutiIzin,
+            p.skorPerforma + '%', p.predikat
         ]),
         theme: 'grid',
-        headStyles: { fillColor: [12, 30, 53], fontSize: 7.5, halign: 'center' },
-        bodyStyles: { fontSize: 7.5, cellPadding: 2 },
-        columnStyles: { 0: { halign: 'center', cellWidth: 8 }, 1: { fontStyle: 'bold', cellWidth: 42 }, 8: { halign: 'center', fontStyle: 'bold' }, 9: { halign: 'center' } }
+        headStyles: { fillColor: cPrimary, textColor: [255, 255, 255], fontSize: 7.5, halign: 'center' },
+        bodyStyles: { fontSize: 7.2, textColor: cText, cellPadding: 2, valign: 'middle' },
+        alternateRowStyles: { fillColor: [248, 250, 252] },
+        columnStyles: {
+            0: { halign: 'center', cellWidth: 8 },
+            1: { cellWidth: 46, fontStyle: 'bold' },
+            2: { halign: 'center' }, 3: { halign: 'center' }, 4: { halign: 'center' },
+            5: { halign: 'center', textColor: [214, 60, 94] },
+            6: { halign: 'center', textColor: [142, 68, 173] },
+            7: { halign: 'center' },
+            8: { halign: 'center', fontStyle: 'bold' },
+            9: { halign: 'center', fontStyle: 'bold', cellWidth: 26 }
+        },
+        didParseCell: function (data) {
+            if (data.section === 'body' && (data.column.index === 8 || data.column.index === 9)) {
+                const skor = parseInt(globalTahunan[data.row.index].skorPerforma);
+                if (skor >= 75) data.cell.styles.textColor = [13, 159, 110];
+                else if (skor >= 60) data.cell.styles.textColor = [208, 138, 0];
+                else data.cell.styles.textColor = [214, 60, 94];
+            }
+        },
+        didDrawPage: function () {
+            doc.setFont("helvetica", "italic");
+            doc.setFontSize(7.5);
+            doc.setTextColor(145, 155, 165);
+            doc.text("Dokumen Resmi HR Sinode GKPI — Dihasilkan otomatis oleh Executive Dashboard", 14, 290);
+            doc.text(`Halaman ${doc.internal.getNumberOfPages()}`, 196, 290, { align: 'right' });
+        }
     });
+
+    // 5. BLOK TANDA TANGAN RESMI DI AKHIR DOKUMEN
+    let finalY = doc.lastAutoTable.finalY + 12;
+    if (finalY > 255) { doc.addPage(); finalY = 25; }
+
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8.5);
+    doc.setTextColor(...cText);
+    doc.text(`Pematangsiantar, ${tglCetak}`, 140, finalY);
+    doc.text("Mengetahui,", 20, finalY + 6);
+    doc.text("Dibuat Oleh,", 140, finalY + 6);
+
+    doc.setFont("helvetica", "bold");
+    doc.text("Pimpinan / Kepala Biro", 20, finalY + 11);
+    doc.text("Admin HR & Kepegawaian", 140, finalY + 11);
+
+    doc.line(20, finalY + 30, 72, finalY + 30);
+    doc.line(140, finalY + 30, 192, finalY + 30);
 
     doc.save(`Laporan_Performa_Tahunan_GKPI_${tahun}.pdf`);
 }

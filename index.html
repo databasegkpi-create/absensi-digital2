@@ -196,14 +196,35 @@
         <label for="pulang">PULANG</label>
       </div>
 
-      <div id="areaKameraAbsen">
+         <div id="areaKameraAbsen" style="margin-bottom: 20px;">
+          <div class="kamera-container" style="padding: 20px;">
+              <!-- Tombol Awal -->
+              <div id="btnBukaKameraWrap" onclick="bukaKameraLive()">
+                  <i class="fas fa-camera"></i>
+                  <span id="teksKameraAbsen">Ketuk untuk Buka Kamera Selfie</span>
+              </div>
+
+              <!-- Layar Kamera Live (Tidak keluar dari aplikasi) -->
+              <div id="wrapVideoLive" style="display:none;">
+                  <video id="videoSelfie" autoplay playsinline muted style="width:100%; border-radius:15px; transform:scaleX(-1); background:#000;"></video>
+                  <button type="button" class="btn-utama" style="margin-top:12px; padding:12px; background:var(--color-hadir);" onclick="ambilFotoLive()">
+                      <i class="fas fa-camera"></i> JEPRET FOTO
+                  </button>
+              </div>
+
+              <!-- Hasil Foto Sementara di Memori -->
+              <div id="wrapPreviewLive" style="display:none;">
+                  <img id="previewAbsen" class="preview-img" style="display:block; margin-top:0;">
+                  <button type="button" class="btn-utama" style="margin-top:12px; padding:10px; background:#64748b; font-size:0.85rem;" onclick="bukaKameraLive()">
+                      <i class="fas fa-redo"></i> Foto Ulang
+                  </button>
+              </div>
+          </div>
+
+          <!-- Cadangan otomatis jika HP sangat lawas tidak mendukung kamera live -->
           <input type="file" id="fotoKameraAbsen" accept="image/*" capture="user" class="d-none">
-          <label for="fotoKameraAbsen" class="kamera-container">
-            <i class="fas fa-camera"></i>
-            <span id="teksKameraAbsen">Ketuk untuk Ambil Foto Selfie</span>
-            <img id="previewAbsen" class="preview-img">
-          </label>
       </div>
+
 
       <div id="areaPinIbadah" style="display:none; margin-bottom: 20px;">
           <div class="input-modern text-center" style="margin-bottom: 0;">
@@ -457,6 +478,67 @@ async function fetchAPI(action, data = {}) {
   document.getElementById('fotoKameraAbsen').addEventListener('change', function(e) { handlePhoto(e.target.files[0], 'previewAbsen', 'teksKameraAbsen', 1); });
   document.getElementById('fotoKameraPengajuan').addEventListener('change', function(e) { handlePhoto(e.target.files[0], 'previewPengajuan', 'teksKameraPengajuan', 2); });
 
+    let streamKamera = null;
+
+  async function bukaKameraLive() {
+      const btnWrap = document.getElementById('btnBukaKameraWrap');
+      const vidWrap = document.getElementById('wrapVideoLive');
+      const prevWrap = document.getElementById('wrapPreviewLive');
+      const video = document.getElementById('videoSelfie');
+
+      btnWrap.style.display = 'none';
+      prevWrap.style.display = 'none';
+      vidWrap.style.display = 'block';
+
+      try {
+          matikanKameraLive();
+          streamKamera = await navigator.mediaDevices.getUserMedia({
+              video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
+              audio: false
+          });
+          video.srcObject = streamKamera;
+      } catch (err) {
+          // Jika WebView/HP memblokir kamera live, otomatis kembali ke kamera biasa
+          console.warn("Kamera live tidak didukung, memakai cadangan:", err);
+          vidWrap.style.display = 'none';
+          btnWrap.style.display = 'block';
+          document.getElementById('fotoKameraAbsen').click();
+      }
+  }
+
+  function ambilFotoLive() {
+      const video = document.getElementById('videoSelfie');
+      if (!video.videoWidth) return;
+
+      const canvas = document.createElement('canvas');
+      let w = video.videoWidth, h = video.videoHeight;
+      const MAX_SIZE = 500;
+      if (w > h && w > MAX_SIZE) { h *= MAX_SIZE / w; w = MAX_SIZE; }
+      else if (h > MAX_SIZE) { w *= MAX_SIZE / h; h = MAX_SIZE; }
+
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      ctx.translate(w, 0);
+      ctx.scale(-1, 1); // Agar hasil foto sesuai cermin selfie
+      ctx.drawImage(video, 0, 0, w, h);
+
+      base64Absen = canvas.toDataURL('image/jpeg', 0.5);
+
+      document.getElementById('previewAbsen').src = base64Absen;
+      document.getElementById('wrapVideoLive').style.display = 'none';
+      document.getElementById('wrapPreviewLive').style.display = 'block';
+      matikanKameraLive();
+  }
+
+  function matikanKameraLive() {
+      if (streamKamera) {
+          streamKamera.getTracks().forEach(track => track.stop());
+          streamKamera = null;
+      }
+  }
+
+
   function handlePhoto(file, idPrev, idTeks, type) {
     if(!file) return;
     const r = new FileReader();
@@ -548,7 +630,10 @@ async function fetchAPI(action, data = {}) {
               muatRiwayatAbsen(); 
               
               base64Absen = ""; document.getElementById('inputPinKehadiran').value = '';
-              document.getElementById('previewAbsen').style.display='none'; document.getElementById('teksKameraAbsen').innerText="Ketuk untuk Ambil Foto Selfie";
+              document.getElementById('wrapPreviewLive').style.display = 'none';
+              document.getElementById('btnBukaKameraWrap').style.display = 'block';
+              matikanKameraLive();
+
               
           } else {
               Swal.fire('Sukses', msg, 'success');
